@@ -69,6 +69,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
       <div id="lst"><b id="lmsg" aria-live="polite"></b><span id="ldots" aria-hidden="true"></span></div>
       <div id="lhint"></div><div id="lvn" hidden></div>
       <div id="lbt"><button class="btn alt" id="lagain">↻ 再來一次</button><button class="btn alt" id="lnext">下一步 ▶</button><button class="btn alt" id="lslow">慢一點</button><button class="btn alt" id="lfast">快一點</button></div>
+      <div id="lrt" hidden><button class="btn go" id="rok">順 ✓</button><button class="btn" id="rno">再練 ↻</button><button class="btn" id="rhd">難點 🎯</button><button class="btn alt" id="rnx">下一步 ▶</button></div>
     </div>
 </div>
 <style>
@@ -82,8 +83,15 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 #ldots{display:flex;gap:6px;flex:none}#ldots i{width:16px;height:16px;border-radius:50%;background:#f3c623}#ldots i.on{background:#c8202f}
 #lhint{font-size:14px;min-height:21px;font-weight:600;letter-spacing:-.2px;color:var(--red)}
 #lbt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}#lbt .btn{padding:0 2px;font-size:14px;min-height:42px;white-space:nowrap}
+#lrt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}#lrt[hidden],#lbt[hidden]{display:none}#lrt .btn{padding:0 2px;font-size:15px;min-height:42px;white-space:nowrap}#rhd,#lhard{background:#f2901c;color:#222}
+#lbt.h5{grid-template-columns:repeat(5,minmax(0,1fr))}#lbt.h5 .btn{font-size:13.5px;letter-spacing:-.3px}#lhard:disabled{opacity:.4}
+#lch button.done::after{content:' ✓';color:#1b7f4b}#lch button.wk{box-shadow:inset 0 -3px 0 #c8202f}#lch button.wk::after{content:' ↻';color:var(--red)}#lch button.on::after{color:#222}
+#lst.sh #lmsg{background:#f2901c;color:#222;border-radius:99px;padding:1px 12px}
 #lvo{flex:0 0 74px;position:sticky;right:0;box-shadow:-6px 0 6px var(--bg);min-height:34px;border:0;border-radius:8px;background:#5b3cc4;color:#fff;font-size:12.5px;font-weight:600;text-align:center;text-align-last:center;padding:0;appearance:none;-webkit-appearance:none;cursor:pointer}#lvo[hidden],#lvn[hidden]{display:none}#lvo option{background:#fff;color:#222}#lvn{font-size:12px;color:var(--mute)}
 #lvo:disabled{opacity:1;background:#6b6b75;color:#fff}#lvo:focus-visible,#lch button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#lvbx{display:none;gap:6px;flex:none}body.lesson #lvbx{display:inline-flex}#lvbx #lvo{position:static;box-shadow:none;flex:none;width:80px;min-height:42px;font-size:14px}#lvbx #lvo.dim{opacity:.45}
+#lvm{width:76px;min-height:42px;margin:0;padding:0;border:2px solid var(--mute);border-radius:8px;background:transparent;color:var(--ink);font:600 14px system-ui,'Noto Sans TC',sans-serif;white-space:nowrap;cursor:pointer}#lvm.on{background:#c8202f;border-color:#c8202f;color:#fff}#lvm:disabled{opacity:.4}#lvm:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media(max-width:480px){#lvbx{gap:5px}#lvbx #lvo{width:66px;font-size:13px}#lvm{width:62px;font-size:13px}body.lesson #play,body.lesson #stop{min-width:0;padding-left:4px;padding-right:4px;white-space:nowrap}}
 body.lesson #prevb,body.lesson #nextb,body.lesson #les,body.lesson .pb2,body.lesson #secs{display:none}
 </style>
 <div class="top">
@@ -670,7 +678,8 @@ let items=[],LEN=0,k=0,tL=0,pL=0,endT=Infinity;
 function build(){items=[];for(let b=A;b<=B;b++){const p0=BT[b]-BT[A],dn=BL[b]>8?(BL[b]-8)/2:0;
   for(let q=0;q<BL[b]/2;q++)items.push({p:p0+q*2,c:q===dn?2:1});
   notes.filter(n=>n.b===b).forEach(n=>items.push({p:p0+n.t,n}))}
-  items.sort((x,y)=>x.p-y.p||(x.c?-1:1));LEN=BT[B]+BL[B]-BT[A]}
+  items.sort((x,y)=>x.p-y.p||(x.c?-1:1));LEN=BT[B]+BL[B]-BT[A];if(LS&&LS.p.nr)drillItems()}
+const soft=(q,fn)=>(...a)=>{if(!(LS&&LS.p.md==='sh')){fn(...a);return}const M=master;if(!M.lsb)M.lsb=[0.3,0.35].map(v=>{const g=ctx.createGain();g.gain.value=v;g.connect(M);return g});master=M.lsb[q];try{fn(...a)}finally{master=M}};
 function feed(){const hz=ctx.currentTime+.3;
   while(true){
     if(k>=items.length){const loops=Number($('loops').value);
@@ -678,8 +687,8 @@ function feed(){const hz=ctx.currentTime+.3;
       const e8=30/Number($('tempo').value);tL+= (LEN-pL)*e8;pL=0;k=0;passes++}
     const it=items[k],e8=30/Number($('tempo').value),t=tL+(it.p-pL)*e8;
     if(t>hz)return;
-    if(it.c){if($('metro').checked)click(t,it.c===2)}
-    else{const n=it.n;if($('melody').checked&&n.m!=null&&!n.tie)note(n.m+UP(),t,n.sd*e8*.95);events.push([t,n.i,e8])}
+    if(it.c){if($('metro').checked)soft(1,click)(t,it.c===2)}
+    else{const n=it.n;if($('melody').checked&&n.m!=null&&!n.tie)soft(0,note)(n.m+UP(),t,(it.d||n.sd)*e8*.95);events.push([t,n.i,e8])}
     tL=t;pL=it.p;k++}}
 function stop(){
   playing=false;clearInterval(timer);cancelAnimationFrame(raf);
@@ -694,8 +703,8 @@ function start(){
   passes=0;
   const rs=paused&&paused.b>=A&&paused.b<=B?paused:null;paused=null;
   let t=ctx.currentTime+.15+(LS&&!rs?LS.wait:0);
-  if($('countin').checked&&!rs){const e8=30/Number($('tempo').value);const cb=A===0?3:4;if(LS)LS.cnt=[t,2*e8,cb];for(let q=0;q<cb;q++)click(t+q*2*e8,q===0);t+=cb*2*e8}
-  build();const sp=rs?BT[rs.b]-BT[A]+rs.t:0;k=items.findIndex(x=>x.p>=sp);if(k<0)k=items.length;tL=t;pL=sp;endT=Infinity;
+  if($('countin').checked&&!rs){const e8=30/Number($('tempo').value);const cb=LS&&LS.p.md!=='all'?2:A===0?3:4;if(LS)LS.cnt=[t,2*e8,cb];for(let q=0;q<cb;q++)click(t+q*2*e8,q===0);t+=cb*2*e8}
+  build();const sp=rs?BT[rs.b]-(LS&&LS.p.nr?nrBase():BT[A])+rs.t:0;k=items.findIndex(x=>x.p>=sp);if(k<0)k=items.length;tL=t;pL=sp;endT=Infinity;
   passes=rs?rs.passes:1;playing=true;$('play').textContent='❚❚ 暫停';
   feed();timer=setInterval(()=>{feed();if(ctx.currentTime>endT+.3){stop();if(LS)lesEnd()}},50);
   const tick=()=>{const now=ctx.currentTime;let i=-1;if(LS)lesTick(now);
@@ -802,12 +811,17 @@ const ho=m=>hole(m)[0],SM=()=>TYPE!=='trem';
 [29,29,"先吸 4 一拍；之後 2 跳上 6，早準備"],
 [30,30,"3 5 1 各一拍；休止後「2 3」很快"],
 [31,31,"「4 3 2 1」之後，1 和 2 各一拍"],
-[32,32,"最後的 1 吹滿三拍，慢慢收弱"]],sec:[[1, 4, "", ""], [5, 8, "", "第 9–14 小節與 1–6 相同，已經會了。"], [13, 16, "", ""], [17, 20, "第二段", ""], [21, 24, "第二段", "第 25–30 小節與 17–22 相同。"], [29, 32, "尾句", ""]],all:70,slow:50,step:5,whole:1,u:'小節',voice:{intro:["歡迎練習，愛是不保留。這是盧永亨作曲的粵語歌，四四拍，溫柔平穩。全曲分兩段，每段來兩遍，兩次的結尾不同。", "Welcome. This is a gentle Cantonese song by the composer Lo Wing Hang, in four four time. It has two parts. Each part comes twice, with a different ending."],inst:["口琴", "harmonica"],tips:[()=>[`先有半拍休止，再由低音五開始，在第 ${ho(67)} 孔。一連續出現，舌頭輕輕點；有連線的，只吹一次。`,`There is a short rest first, then the low 5 on hole ${ho(67)}. Note 1 repeats, so touch it lightly with the tongue. Tied notes are played only once.`],()=>["這裡有兩次大跳，低音六跳上三，低音三跳上二。嘴要早一點移動。", "There are two big jumps here, from low 6 up to 3, and from low 3 up to 2. Move early."],()=>["開頭和剛才一樣，結尾不同，最後跳上六，再停在五。", "It starts the same as before, but the ending is new. It jumps up to 6, then rests on 5."],()=>["第二段開始，音都很近，嘴放鬆，小步移動。六是全曲最高音。", "The second part begins. The notes are close together, so move in small steps. The 6 is the highest note of the song."],()=>["留意二跳上六。休止之後，二和三很快。", "Watch the jump from 2 up to 6. After the rest, 2 and 3 are quick."],()=>["最後兩小節慢慢收，長音吹滿三拍。", "Let the last two bars settle, and hold the final note for three beats."]],free:[]}};
+[32,32,"最後的 1 吹滿三拍，慢慢收弱"]],sec:[[1, 4, "", ""], [5, 8, "", "第 9–14 小節與 1–6 相同，已經會了。"], [13, 16, "", ""], [17, 20, "第二段", ""], [21, 24, "第二段", "第 25–30 小節與 17–22 相同。"], [29, 32, "尾句", ""]],all:70,slow:50,step:5,whole:1,hard:[[[3,4,3,7,"1 低4 6 5",()=>`${ho(72)} 孔吹 → ${ho(65)} 孔吸 → ${ho(69)} 孔吸 → ${ho(67)} 孔吹`,()=>`由一跳下低音四，第 ${ho(72)} 孔吹，到第 ${ho(65)} 孔吸。`,()=>`Jump down from 1 to the low 4. Blow hole ${ho(72)}, then draw hole ${ho(65)}.`]],
+[[5,0,5,1,"低6→3",()=>`第 ${ho(69)} 孔吸 → 第 ${ho(76)} 孔吹，嘴早一點移`,()=>`低音六跳上三，第 ${ho(69)} 孔吸，到第 ${ho(76)} 孔吹。`,()=>`From low 6 up to 3. Draw hole ${ho(69)}, then blow hole ${ho(76)}.`],[6,0,6,1,"低3→2",()=>`第 ${ho(64)} 孔吹 → 第 ${ho(74)} 孔吸，嘴早一點移`,()=>`低音三跳上二，第 ${ho(64)} 孔吹，到第 ${ho(74)} 孔吸。`,()=>`From low 3 up to 2. Blow hole ${ho(64)}, then draw hole ${ho(74)}.`]],
+[[15,6,16,0,"1 6 5",()=>`第 ${ho(72)} 孔吹，跳到第 ${ho(81)} 孔吸，再吹 5`,()=>`由一跳上六，第 ${ho(72)} 孔吹，到第 ${ho(81)} 孔吸，再停在五。`,()=>`Jump from 1 up to 6. Blow hole ${ho(72)}, draw hole ${ho(81)}, then rest on 5.`]],
+[[19,6,20,0,"5 1 2",()=>`第 ${ho(79)} 孔跳回第 ${ho(72)} 孔，都是吹，再吸 2`,()=>`由五跳下一，第 ${ho(79)} 孔到第 ${ho(72)} 孔，都是吹，再吸二。`,()=>`Jump from 5 down to 1, hole ${ho(79)} to hole ${ho(72)}, both blow. Then draw 2.`]],
+[[21,3,21,5,"2 6 5",()=>`2 → 6：第 ${ho(74)} 孔跳到第 ${ho(81)} 孔，都是吸`,()=>`由二跳上六，第 ${ho(74)} 孔到第 ${ho(81)} 孔，兩個都是吸。`,()=>`Jump from 2 up to 6, hole ${ho(74)} to hole ${ho(81)}. Both are draw.`],[22,4,23,0,"2 3 4",()=>`2 3 要快：${ho(74)} 孔吸 → ${ho(76)} 孔吹 → ${ho(77)} 孔吸`,"二和三很快，輕輕帶過，落在四。","2 and 3 are quick and light, landing on 4."]],
+[[30,4,31,0,"2 3 4",()=>`2 3 要快：${ho(74)} 孔吸 → ${ho(76)} 孔吹 → ${ho(77)} 孔吸`,"二和三很快，輕輕帶過，落在四。","2 and 3 are quick and light, landing on 4."],[29,3,29,5,"2 6 5",()=>`2 → 6：第 ${ho(74)} 孔跳到第 ${ho(81)} 孔，都是吸`,()=>`由二跳上六，第 ${ho(74)} 孔到第 ${ho(81)} 孔，兩個都是吸。`,()=>`Jump from 2 up to 6, hole ${ho(74)} to hole ${ho(81)}. Both are draw.`]]],u:'小節',voice:{intro:["歡迎練習，愛是不保留。這是盧永亨作曲的粵語歌，四四拍，溫柔平穩。全曲分兩段，每段來兩遍，兩次的結尾不同。", "Welcome. This is a gentle Cantonese song by the composer Lo Wing Hang, in four four time. It has two parts. Each part comes twice, with a different ending."],inst:["口琴", "harmonica"],tips:[()=>[`先有半拍休止，再由低音五開始，在第 ${ho(67)} 孔。一連續出現，舌頭輕輕點；有連線的，只吹一次。`,`There is a short rest first, then the low 5 on hole ${ho(67)}. Note 1 repeats, so touch it lightly with the tongue. Tied notes are played only once.`],()=>["這裡有兩次大跳，低音六跳上三，低音三跳上二。嘴要早一點移動。", "There are two big jumps here, from low 6 up to 3, and from low 3 up to 2. Move early."],()=>["開頭和剛才一樣，結尾不同，最後跳上六，再停在五。", "It starts the same as before, but the ending is new. It jumps up to 6, then rests on 5."],()=>["第二段開始，音都很近，嘴放鬆，小步移動。六是全曲最高音。", "The second part begins. The notes are close together, so move in small steps. The 6 is the highest note of the song."],()=>["留意二跳上六。休止之後，二和三很快。", "Watch the jump from 2 up to 6. After the rest, 2 and 3 are quick."],()=>["最後兩小節慢慢收，長音吹滿三拍。", "Let the last two bars settle, and hold the final note for three beats."]],free:[]}};
 const hintOf=b=>{const h=LC.hint.find(x=>b+1>=x[0]&&b+1<=x[1]);return h?(typeof h[2]==='function'?h[2]():h[2]):''};
 const NUM='①②③④⑤⑥⑦⑧⑨⑩⑪⑫';
-const STEP=[...(LC.whole?[{c:0,A:0,B:S.length-1,md:'all',n:'先聽全曲'}]:[]),...LC.sec.flatMap(([a,b,t,m],i)=>['listen','you'].map(md=>({c:i+1,A:a-1,B:b-1,md,m,t,n:`練習${NUM[i]}${t?' '+t:''} ${md==='you'?'你來吹':'先聽'}`}))),{c:LC.sec.length+1,A:0,B:S.length-1,md:'all',n:'全曲合奏：一起吹'}];
+const STEP=[...(LC.whole?[{c:0,A:0,B:S.length-1,md:'all',n:'先聽全曲'}]:[]),...LC.sec.flatMap(([a,b,t,m],i)=>['listen','sh','you'].map(md=>({c:i+1,A:a-1,B:b-1,md,m,t,n:`練習${NUM[i]}${t&&md==='listen'?' '+t:''} ${md==='you'?'自己吹':md==='sh'?'跟着吹':'先聽'}`}))),{c:LC.sec.length+1,A:0,B:S.length-1,md:'all',n:'全曲合奏：一起吹'}];
 const cntN=a=>a?4:3;
-$('lch').innerHTML=[LC.whole?'全曲':'',...LC.sec.map((_,i)=>NUM[i]),'合奏'].map((n,i)=>n?`<button data-c="${i}">${n}</button>`:'').join('')+`<select id="lvo" aria-label="人聲帶領 Voice guide" ${LC.voice?'':'hidden'}><option value="zh-HK">🔊粵語</option><option value="zh-CN">🔊普通話</option><option value="en-GB">🔊English</option><option value="off">🔇無聲</option></select>`;
+$('lch').innerHTML=[LC.whole?'全曲':'',...LC.sec.map((_,i)=>NUM[i]),'合奏'].map((n,i)=>n?`<button data-c="${i}">${n}</button>`:'').join('')+`<select id="lvo" aria-label="人聲帶領 Voice guide" ${LC.voice?'':'hidden'}><option value="zh-HK">🔊粵語</option><option value="zh-CN">🔊普通話</option><option value="en-GB">🔊English</option></select>`;
 const lDots=(n,on)=>{const k=n+':'+on;if(LS&&LS.dk===k)return;if(LS)LS.dk=k;$('ldots').innerHTML=Array.from({length:n},(_,q)=>`<i class="${q===on?'on':''}"></i>`).join('')};
 const setT=v=>{$('tempo').value=v;$('tv').textContent=v};
 let wake=null;const awake=async on=>{try{if(on)wake=await navigator.wakeLock.request('screen');else if(wake){wake.release();wake=null}}catch(_){}};
@@ -843,49 +857,99 @@ function speakAll(zh,en,next){const S0=(VO==='en-GB'?en.match(/[^.!?]+[.!?]*/g):
 // what the voice says before each part; VC = {intro, inst, tips, free, whole, u}
 const mkLead=(VC,n)=>(p,intro)=>{let z,e;
   if(p.md==='all'){[z,e]=p.c===0?['先聽一次全曲。','First, listen to the whole song.']:['最後，全曲一起來。跟着旋律，由頭到尾走一遍，錯了也不用停。預備。','Last part. Play the whole song together, from beginning to end. If you slip, just keep going. Ready.']}
-  else if(p.md==='listen'){const t=VC.tips[p.c-1](),fr=VC.free.includes(p.c);z=`第${ZN[p.c-1]}段${p.t?'，'+p.t:''}。由第 ${p.A+1} ${VC.u}到第 ${VC.end(p)} ${VC.u}。${t[0]}${fr?'這一段是散板，沒有節拍。':''}先聽一次${p.c===1?'，眼睛跟着紅框走':''}。`;
-    e=`Section ${EN[p.c-1]}. Bar ${p.A+1} to bar ${VC.end(p)}. ${t[1]} ${fr?'This part is in free time, with no beat. ':''}Listen first${p.c===1?', and follow the red box':''}.`}
-  else if(VC.free.includes(p.c))[z,e]=['輪到你來。這一段沒有節拍，看着移動的音符，自由地來。預備。','Your turn. There is no beat here. Follow the moving notes freely. Ready.'];
-  else [z,e]=p.c===1?[`輪到你來。${VC.quiet[0]}聽完預備拍便開始。預備。`,`Your turn. ${VC.quiet[1]} Start after the count-in. Ready.`]:['輪到你來。預備。','Your turn. Ready.'];
-  if(intro){z=VC.intro[0]+(VC.whole?`我們先聽一次全曲，然後分${n===2?'兩':ZN[n-1]}段練習。`:`這首樂曲較長，我們分${n===2?'兩':ZN[n-1]}段練習，每天練一兩段便可以。`)+`每段先聽，再輪到你來。最後，全曲一起來。請準備好${VC.inst[0]}。`+(VC.whole?'現在，先聽一次全曲。':z);
-    e=VC.intro[1]+(VC.whole?` We listen to the whole song first, then practise it in ${EN[n-1]} sections.`:` It is a long piece, so we practise it in ${EN[n-1]} sections. One or two a day is enough.`)+` In each section, listen first, then it is your turn. At the end, we play the whole song together. Please get your ${VC.inst[1]} ready. `+(VC.whole?'Now, listen to the whole song.':e)}
+  else if(p.md==='listen'){const t=VC.tips[p.c-1](),fr=VC.free.includes(p.c);z=`第${ZN[p.c-1]}段${p.t?'，'+p.t:''}。由第 ${p.A+1} ${VC.u}到第 ${VC.end(p)} ${VC.u}。${t[0]}${fr?'這一段是散板，沒有節拍。':''}先聽一次${p.c===1?'，眼睛跟着紅框走':''}，然後來兩次${p.c===1||fr?'':'，先有輕聲帶着，之後只有節拍'}。`;
+    e=`Section ${EN[p.c-1]}. Bar ${p.A+1} to bar ${VC.end(p)}. ${t[1]} ${fr?'This part is in free time, with no beat. ':''}Listen once${p.c===1?', and follow the red box':''}, then try it twice${p.c===1||fr?'':', first with a soft tune, then with only the beat'}.`}
+  else if(p.md==='sh')[z,e]=p.c===1?['輪到你來。第一次，輕聲的旋律會帶着你，跟着它來。聽完預備拍便開始。預備。','Your turn. The first time, a soft tune guides you, so follow it. Start after the count-in. Ready.']:['輪到你來。第一次，跟着輕聲的旋律。預備。','Your turn. First, follow the soft tune. Ready.'];
+  else if(VC.free.includes(p.c))[z,e]=['第二次，自己來。這一段沒有節拍，看着移動的音符，自由地來。預備。','Second time, on your own. There is no beat here. Follow the moving notes freely. Ready.'];
+  else [z,e]=['第二次，自己來，只有節拍。預備。','Second time, on your own, with only the beat. Ready.'];
+  if(intro){z=VC.intro[0]+(VC.whole?`我們先聽一次全曲，然後分${n===2?'兩':ZN[n-1]}段練習。`:`這首樂曲較長，我們分${n===2?'兩':ZN[n-1]}段練習，每天練一兩段便可以。`)+`每段先聽一次，然後你來兩次：第一次有輕聲的旋律帶着，第二次只有節拍。最後，全曲一起來。請準備好${VC.inst[0]}。`+(VC.whole?'現在，先聽一次全曲。':z);
+    e=VC.intro[1]+(VC.whole?` We listen to the whole song first, then practise it in ${EN[n-1]} sections.`:` It is a long piece, so we practise it in ${EN[n-1]} sections. One or two a day is enough.`)+` In each section, listen once, then try it twice: first with a soft tune to guide you, then with only the beat. At the end, we play the whole song together. Please get your ${VC.inst[1]} ready. `+(VC.whole?'Now, listen to the whole song.':e)}
   return [z,e]};
 const INTRO_MSG=w=>w?'🎧 先聽介紹，全曲會自動開始':'🎧 先聽介紹，練習會自動開始';
 
 if(!LC.voice)VO='off';
 const lead=LC.voice?mkLead({...LC.voice,whole:LC.whole,u:LC.u,end:p=>p.B+1,quiet:['旋律會停下來，只留下節拍。','The tune stops and only the beat stays.']},LC.sec.length):()=>['',''];
-function lesMsg(){const p=STEP[LS.i];$('lmsg').textContent=`${p.n} · 速度 ${p.md==='all'?LS.all:LS.sec}`;$('lst').className=p.md==='you'?'you':''}
-function lesHint(i){const b=notes[i].b;if(LS.hb!==b){LS.hb=b;$('lhint').textContent=`第 ${b+1} ${LC.u}：${hintOf(b)}`}}
-function lesGo(i,quiet,intro){hush();clearTimeout(LS.wt);LS.w=LS.held=false;clearInterval(LS.gap);LS.gap=0;paused=null;if(playing)stop();const p=STEP[LS.i=i];LS.done=LS.hold=false;
-  $('from').value=p.A+1;$('to').value=p.B+1;$('loops').value='1';$('metro').checked=$('countin').checked=true;$('melody').checked=p.md!=='you';setT(p.md==='all'?LS.all:LS.sec);
-  LS.wait=p.md==='you'?2:.6;LS.cnt=null;LS.hb=-1;LS.fresh=true;
-  $('lch').querySelectorAll('button').forEach(x=>{const c=+x.dataset.c;if(c===p.c)$('lch').scrollLeft=x.offsetLeft-$('lch').offsetLeft-$('lch').clientWidth/2+x.offsetWidth/2;x.className=c===p.c?'on':LS.seen.has(c)?'ok':'';x.setAttribute('aria-current',c===p.c?'step':'false')});
-  $('lagain').className='btn alt';$('lnext').disabled=false;lesMsg();lDots(cntN(p.A),-1);draw();
-  const f=notes.findIndex(n=>n.b===p.A);show(f);requestAnimationFrame(()=>keepVisible(p.A));lesHint(f);
+// what was said about each section last time, kept on this device: s = speed, w = 再練, ok = 順 at full speed
+const PK='msProg:aishi-harmonica';let PR={};try{PR=JSON.parse(localStorage.getItem(PK))||{}}catch(_){}
+const savePR=()=>{try{localStorage.setItem(PK,JSON.stringify(PR))}catch(_){}if($('lclr'))$('lclr').hidden=!Object.keys(PR).length};
+const UPS=Math.max(5,Math.round((LC.all-LC.slow)/10)*5),clampT=v=>Math.max(+$('tempo').min,Math.min(+$('tempo').max,v));
+const secT=c=>LS.sp[c]||LS.sec,spd=p=>p.md==='all'?LS.all:p.nr?clampT(Math.round(secT(p.c)*.8/5)*5):secT(p.c);
+const weak=()=>LC.sec.map((_,i)=>i+1).filter(c=>PR[c]&&PR[c].w),circ=a=>a.map(c=>NUM[c-1]).join('');
+// drill 難點: the few hard notes, then their whole bar
+const nIdx=(b,j)=>notes.findIndex(n=>n.b===b-1)+j;
+const nrBase=()=>{const n=notes[LS.p.nr[0]];return BT[n.b]+Math.floor(n.t/2)*2};
+function drillItems(){const [a,z]=LS.p.nr,o=nrBase();items=[];let e=0;for(let i=a;i<=z;i++){const n=notes[i],p=BT[n.b]+n.t-o,d=i===z?Math.min(n.d,4):n.d;items.push({p,n,d});e=p+d}
+  LEN=Math.ceil(e/2)*2+2;for(let q=0;q<LEN;q+=2)items.push({p:q,c:q?1:2});items.sort((x,y)=>x.p-y.p||(x.c?-1:1))}
+const hdL=c=>{const h=LC.hard[c-1];return h?Array.isArray(h[0])?h:[h]:[]},vl=x=>typeof x==='function'?x():x;
+// k = which of the section's hard spots; pressing 難點 again takes the next one
+const drillOf=(c,k)=>{const L=hdL(c),[b0,j0,b1,j1,t,h0,z0,e0]=L[k],h=vl(h0),zh=vl(z0),en=vl(e0),mk=L.length>1?k+1:'',nr=[nIdx(b0,j0),nIdx(b1,j1)],o={c,k,A:b0-1,B:b1-1};return [
+  {...o,md:'listen',nr,dr:0,reps:2,h,n:`🎯${mk}「${t}」先聽2次`,say:[`${L.length>1?(k?'另一個':'第一個'):''}難點，${zh}先聽，然後來兩次：先有輕聲旋律帶着，之後只有節拍。`,`The hard spot. ${en} Listen, then try it two ways: first with a soft tune to guide you, then with only the beat.`]},
+  {...o,md:'sh',nr,dr:1,reps:2,h,n:`🎯${mk}「${t}」跟着2次`,say:['跟着輕聲的旋律，連續兩次。預備。','Follow the soft tune, two times in a row. Ready.']},
+  {...o,md:'you',nr,dr:2,reps:2,h,n:`🎯${mk}「${t}」自己2次`,say:['自己來，只有節拍，連續兩次。預備。','On your own, with only the beat, two times in a row. Ready.']},
+  {...o,md:'sh',dr:3,reps:1,h,n:'🎯 整個小節，跟着吹',say:['好，現在放回整個小節，跟着輕聲的旋律。預備。','Good. Now the whole bar, with the soft tune. Ready.']}]};
+function drill(){if(!LC.hard||!LS)return;const c=LS.p.c,L=hdL(c);if(!L.length)return;const k=LS.hk[c]||0;LS.hk[c]=(k+1)%L.length;lesGo(STEP.findIndex(p=>p.c===c&&p.md==='sh'),{p:drillOf(c,k)[0]})}
+function markDrill(){if(!LS||!LS.p.nr)return;const [a,z]=LS.p.nr,by={};for(let i=a;i<=z;i++)(by[notes[i].b]=by[notes[i].b]||[]).push($('jc'+i));
+  for(const g of Object.values(by)){if(!g[0])return;const x0=+g[0].getAttribute('cx')-13,x1=+g[g.length-1].getAttribute('cx')+13,l=document.createElementNS(NS,'rect');for(const [k,v] of Object.entries({class:'hdmk',x:x0,y:+g[0].getAttribute('cy')+15,width:x1-x0,height:4,rx:2,fill:'#f2901c'}))l.setAttribute(k,v);g[0].closest('.bar').append(l)}}
+function chips(c){$('lch').querySelectorAll('button').forEach(x=>{const k=+x.dataset.c,r=LC.hard&&PR[k]||{};x.className=[k===c?'on':LS.seen.has(k)&&!LC.hard?'ok':'',r.ok?'done':r.w?'wk':''].join(' ').trim();x.setAttribute('aria-current',k===c?'step':'false');x.setAttribute('aria-label',x.textContent+(r.ok?' 順':r.w?' 再練':''))})}
+const rateUI=on=>{$('lrt').hidden=!on;$('lbt').hidden=on;setPbh()};
+function lesMsg(){const p=LS.p;$('lmsg').textContent=`${p.n} · ${p.dr!=null?'':'速度 '}${spd(p)}`;$('lst').className=p.md==='you'?'you':p.md==='sh'?'sh':''}
+function lesHint(i){const p=LS.p,b=notes[i].b;if(p.dr!=null){$('lhint').textContent=p.h;return}if(LS.hb!==b){LS.hb=b;$('lhint').textContent=`第 ${b+1} ${LC.u}：${hintOf(b)}`}}
+const tryT=p=>p.md==='you'||p.md==='sh';
+const nextI=()=>{if(!LS.q)return LS.i+1;const n=LS.q.find(x=>x>LS.i);return n===undefined?STEP.length-1:n};
+// o: p = drill step, say = other words before it, quiet = no words, intro = first words of the lesson
+function lesGo(i,o={}){hush();clearTimeout(LS.wt);LS.w=LS.held=false;clearInterval(LS.gap);LS.gap=0;paused=null;if(playing)stop();const p=LS.p=o.p||STEP[i];LS.i=i;LS.done=LS.hold=false;
+  if($('lbt').hidden)rateUI(false);
+  $('from').value=p.A+1;$('to').value=p.B+1;$('loops').value=String(p.reps||1);$('metro').checked=$('countin').checked=true;$('melody').checked=p.md!=='you';setT(spd(p));
+  LS.wait=tryT(p)?1:.6;LS.cnt=null;LS.hb=-1;LS.fresh=true;chips(p.c);
+  {const x=$('lch').querySelector('button.on');if(x)$('lch').scrollLeft=x.offsetLeft-$('lch').offsetLeft-$('lch').clientWidth/2+x.offsetWidth/2}
+  $('lagain').className='btn alt';$('lnext').disabled=false;if($('lhard'))$('lhard').disabled=p.md==='all'||p.dr!=null;lesMsg();lDots(p.md!=='all'&&true?2:cntN(p.A),-1);draw();markDrill();
+  const f=p.nr?p.nr[0]:notes.findIndex(n=>n.b===p.A);show(f);requestAnimationFrame(()=>keepVisible(p.A));lesHint(f);
   if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();LS.w=true;$('play').textContent='❚❚ 暫停';const at=performance.now();
-  const run=()=>{if(!LS||!LS.w)return;LS.w=false;lesMsg();LS.wait=Math.max(.4,(p.md==='you'?2:.6)-(performance.now()-at)/1000);start()};
-  const q=quiet||VO==='off'?null:lead(p,intro);if(q){if(intro)$('lmsg').textContent=INTRO_MSG(LC.whole);speakAll(q[0],q[1],run)}else run()}
+  const run=()=>{if(!LS||!LS.w)return;LS.w=false;lesMsg();LS.wait=Math.max(.4,(tryT(p)?1:.6)-(performance.now()-at)/1000);start()};
+  const q=o.quiet||VO==='off'?null:o.say||p.say||lead(p,o.intro);if(q){if(o.intro)$('lmsg').textContent=o.msg||INTRO_MSG(LC.whole);speakAll(q[0],q[1],run)}else run()}
 function lesTick(now){const c=LS.cnt;if(!c)return;const q=Math.floor((now-c[0])/c[1]);if(q>=c[2]){LS.cnt=null;lDots(0,-1)}else lDots(c[2],q)}
-function lesEnd(){const p=STEP[LS.i];if(p.md!=='listen')LS.seen.add(p.c);
-  if(LS.i===STEP.length-1){LS.done=true;$('lst').className='';$('lmsg').textContent='🎉 完成！想再練哪一段，按上面的號碼';$('lhint').textContent='今天哪一段最不順？明天先練那一段。';$('lnext').disabled=true;lDots(0,-1);speakAll('全部完成，做得好。想再練哪一段，按上面的號碼。','All done. Well done. To practise a section again, press its number.');return}
-  if(p.md==='listen'){lesGo(LS.i+1);return}
-  let n=p.md==='you'?6:3;const say=()=>{$('lst').className='';$('lmsg').textContent=`${n} 秒後：${STEP[LS.i+1].n}`;$('lhint').textContent=p.md==='you'?'還不順？按「再來一次」；太快就按「慢一點」。'+(p.m?' '+p.m:''):''};
-  $('play').textContent='❚❚ 等一下';if(p.md==='you'){$('lagain').className='btn';speakAll('休息一下。想多練一遍，就按再來一次。','Take a short rest. To play it again, press the first button.')}say();LS.gap=setInterval(()=>{if(--n<=0)lesGo(LS.i+1);else say()},1000)}
-function lesStart(){if(playing)stop();LS={i:0,all:LC.all,sec:LC.slow,seen:new Set(),sv:{v:['from','to','loops','tempo'].map(k=>[k,$(k).value]),c:['metro','countin','melody'].map(k=>[k,$(k).checked]),more:more.hidden}};
-  more.hidden=true;document.body.classList.add('lesson');$('ls').hidden=false;if(!SY&&LC.voice){$('lvn').textContent='🔈 這個檔案檢視器沒有朗讀功能，所以沒有人聲。請用 Chrome 開啟這一頁。';$('lvn').hidden=false}setPbh();awake(true);lesGo(0,false,true)}
-function lesExit(){hush();const v=LS.sv;clearInterval(LS.gap);LS=null;stop();paused=null;v.v.forEach(([k,x])=>$(k).value=x);v.c.forEach(([k,x])=>$(k).checked=x);$('tv').textContent=$('tempo').value;more.hidden=v.more;
+function lesEnd(){const p=LS.p;if(p.dr!=null){if(p.dr<3)lesGo(LS.i,{p:drillOf(p.c,p.k)[p.dr+1]});else lesGo(LS.i,{say:['難點練好了，現在整段再來兩次，先跟着輕聲的旋律。預備。','Now the whole section again, twice. First with the soft tune. Ready.']});return}
+  if(p.md==='you'||p.md==='all')LS.seen.add(p.c);
+  if(LS.i===STEP.length-1){const w=LC.hard?weak():[],ok=LC.hard?LC.sec.map((_,i)=>i+1).filter(c=>PR[c]&&PR[c].ok):[];LS.done=true;$('lst').className='';$('lmsg').textContent='🎉 完成！'+(LC.hard?(ok.length?`順 ${circ(ok)} `:'')+(w.length?`再練 ${circ(w)}`:''):'想再練哪一段，按上面的號碼');$('lhint').textContent=w.length?`已記住：下次一開始，先練 ${circ(w)}`:LC.hard?'想再練哪一段，按上面的號碼':'今天哪一段最不順？明天先練那一段。';$('lnext').disabled=true;lDots(0,-1);
+    speakAll(w.length?'全部完成，做得好。要再練的段落，已經記住了，下次會先練。':'全部完成，做得好。想再練哪一段，按上面的號碼。',w.length?'All done. Well done. The sections to practise again are saved, and come first next time.':'All done. Well done. To practise a section again, press its number.');return}
+  if(p.md==='listen'||p.md==='sh'){lesGo(LS.i+1);return}
+  const rate=LC.hard&&p.md==='you',nx=STEP[nextI()],v=spd(p);
+  let n=rate?10:p.md==='you'?6:3;const say=()=>{$('lst').className='';if(rate){$('lmsg').textContent=`${p.n.split(' ')[0]} 順不順？ ${n} 秒後下一步`;$('lhint').textContent=(v>=LC.all?'順＝過關':`順＝加快到 ${Math.min(LC.all,v+UPS)}`)+'；再練＝聽一次再來';return}
+    $('lmsg').textContent=`${n} 秒後：${nx.n}`;$('lhint').textContent=p.md==='you'?'還不順？按「再來一次」；太快就按「慢一點」。'+(p.m?' '+p.m:''):''};
+  $('play').textContent='❚❚ 等一下';if(rate){rateUI(true);const f=!LS.asked;LS.asked=true;speakAll(f?'這一段順不順？順，就按順，會加快一點。未順，就按再練。':'順不順？',f?'How was it? Press the green button if it went well, and it gets a little faster. Press the red one to practise again.':'How was it?')}
+  else if(p.md==='you'){$('lagain').className='btn';speakAll('休息一下。想多練一遍，就按再來一次。','Take a short rest. To play it again, press the first button.')}
+  say();LS.gap=setInterval(()=>{if(--n<=0)lesGo(nextI());else say()},1000)}
+function rateOK(){const c=LS.p.c,v=spd(LS.p),ok=v>=LC.all;PR[c]={s:v,ok,w:false};savePR();LS.rep=0;if(ok){const i=nextI(),m=LS.p.m;lesGo(i,{say:(q=>['這一段過關了。'+(m||'')+q[0],'That section is done. '+q[1]])(lead(STEP[i]))});return}
+  LS.sp[c]=Math.min(LC.all,v+UPS);lesGo(LS.i-1,{say:['好，快一點，再來兩次。先跟着輕聲的旋律。預備。','Good. A little faster now, twice. First with the soft tune. Ready.']})}
+function rateNo(){const c=LS.p.c,v=spd(LS.p),sl=LS.rep===c;PR[c]={s:v,ok:false,w:true};if(sl)PR[c].s=LS.sp[c]=clampT(v-LC.step);savePR();LS.rep=c;lesGo(LS.i-2,{say:sl?['不要緊，慢一點。先聽一次。','No problem. A little slower. Listen first.']:['不要緊，先聽多一次。','No problem. Listen once more.']})}
+function lesStart(){if(playing)stop();LS={i:0,p:STEP[0],all:LC.all,sec:LC.slow,sp:{},hk:{},q:null,seen:new Set(),sv:{v:['from','to','loops','tempo'].map(k=>[k,$(k).value]),c:['metro','countin','melody'].map(k=>[k,$(k).checked]),more:more.hidden}};
+  more.hidden=true;document.body.classList.add('lesson');$('ls').hidden=false;if(!SY&&LC.voice){$('lvn').textContent='🔈 這個檔案檢視器沒有朗讀功能，所以沒有人聲。請用 Chrome 開啟這一頁。';$('lvn').hidden=false}setPbh();awake(true);
+  if(LC.hard){for(const [c,r] of Object.entries(PR))if(r&&r.s)LS.sp[c]=clampT(r.ok?Math.max(LC.slow,r.s-UPS):r.s);const w=weak();
+    if(w.length){LS.q=[...STEP.keys()].filter(i=>w.includes(STEP[i].c)).concat(STEP.length-1);const q=lead(STEP[LS.q[0]]),z=w.map(c=>ZN[c-1]).join('、');
+      lesGo(LS.q[0],{intro:true,msg:`🎧 上次記下再練：${circ(w)}，先練這些`,say:[`歡迎回來。上次記下要再練的，是第${z}段，今天先練這些。`+q[0],`Welcome back. Last time you marked section ${w.map(c=>EN[c-1]).join(', ')} to practise again, so we start there. `+q[1]]});return}}
+  lesGo(0,{intro:true})}
+function lesExit(){hush();const v=LS.sv;clearInterval(LS.gap);LS=null;rateUI(false);stop();paused=null;v.v.forEach(([k,x])=>$(k).value=x);v.c.forEach(([k,x])=>$(k).checked=x);$('tv').textContent=$('tempo').value;more.hidden=v.more;
   document.body.classList.remove('lesson');$('ls').hidden=true;setPbh();awake(false);draw()}
-// speed: takes effect from the next note; in the pause after 你來吹 it replays the section at the new speed
-function lesSpeed(d){const p=STEP[LS.i],k=p.md==='all'?'all':'sec';LS[k]=Math.max(+$('tempo').min,Math.min(+$('tempo').max,LS[k]+d*LC.step));if(LS.gap||LS.hold){lesGo(LS.i);return}if(LS.w||LS.held){LS.w=false;lesGo(LS.i,true);return}setT(LS[k]);if(!LS.done)lesMsg();if(LS.cnt)lesGo(LS.i,true)}
+// speed: takes effect from the next note; in the pause after 自己吹 it replays the section at the new speed
+function lesSpeed(d){const p=LS.p;if(p.md==='all')LS.all=clampT(LS.all+d*LC.step);else{LS.sp[p.c]=clampT(secT(p.c)+d*LC.step);LS.sec=LS.sp[p.c]}
+  if(LS.gap||LS.hold){lesGo(LS.i,{p});return}if(LS.w||LS.held){LS.w=false;lesGo(LS.i,{p,quiet:true});return}setT(spd(p));if(!LS.done)lesMsg();if(LS.cnt)lesGo(LS.i,{p,quiet:true})}
 $('les').onclick=lesStart;
-$('lagain').onclick=()=>lesGo(LS.i);
-$('lnext').onclick=()=>{if(LS.i<STEP.length-1)lesGo(LS.i+1)};
-$('lslow').onclick=()=>lesSpeed(-1);$('lfast').onclick=()=>lesSpeed(1);
-$('lvo').onchange=e=>{VO=e.target.value;e.target.blur();vFail=0;bad.clear();$('lvn').hidden=true;try{localStorage.setItem('msLesVoice',VO)}catch(_){}
-  if(!LS)return;if(VO==='off'){hush();if(LS.w)lesGo(LS.i,true);return}if(LS.w||LS.held||playing||paused)lesGo(LS.i);else speak('人聲帶領已開啟。','Voice guide is on.')};
-$('lch').onclick=e=>{const x=e.target.closest('button');if(x)lesGo(STEP.findIndex(p=>p.c===Number(x.dataset.c)))};
-{const old=$('play').onclick;$('play').onclick=()=>{if(LS&&LS.w){hush();LS.w=false;LS.held=true;$('play').textContent='▶ 繼續';return}if(LS&&LS.held){lesGo(LS.i);return}if(LS&&LS.gap){hush();clearInterval(LS.gap);LS.gap=0;LS.hold=true;$('play').textContent='▶ 繼續';$('lmsg').textContent=`等你準備好 · 下一步：${STEP[LS.i+1].n}`;return}if(LS&&!playing&&!paused){lesGo(LS.hold?LS.i+1:LS.i);return}old()}}
-window.__hint=hintOf;window.__les=()=>LS&&{i:LS.i,w:!!LS.w,held:!!LS.held,gap:!!LS.gap,done:LS.done,all:LS.all,sec:LS.sec,cur,playing,mel:$('melody').checked,from:$('from').value,to:$('to').value};
+$('lagain').onclick=()=>lesGo(LS.i,{p:LS.p});
+$('lnext').onclick=$('rnx').onclick=()=>{if(LS.p.dr!=null){lesGo(LS.i);return}if(LS.i<STEP.length-1)lesGo(nextI())};
+$('lslow').onclick=()=>lesSpeed(-1);$('lfast').onclick=()=>lesSpeed(1);$('rok').onclick=rateOK;$('rno').onclick=rateNo;$('rhd').onclick=drill;
+if(LC.hard){$('lbt').classList.add('h5');$('lagain').textContent='↻ 再來';$('lnext').textContent='下一步▶';$('lagain').insertAdjacentHTML('afterend','<button class="btn" id="lhard">難點🎯</button>');$('lhard').onclick=drill;
+  $('mp3').insertAdjacentHTML('afterend','<button class="btn alt tiny" id="lclr" style="font-size:13px;padding:0 10px" title="清除 順／再練 記錄">🗑 練習記錄</button>');$('lclr').onclick=()=>{PR={};savePR()};savePR()}
+// language and 🔇無聲 side by side in the top row: one tap off, one tap on again
+if(LC.voice){const L=$('lvo'),X=document.createElement('span');X.id='lvbx';X.innerHTML='<button type="button" id="lvm" aria-pressed="false">🔇無聲</button>';X.prepend(L);$('stop').after(X);
+  let lang='zh-HK';try{const q=localStorage.getItem('msLesLang');if(q&&L.querySelector(`option[value="${q}"]`))lang=q}catch(_){}if(VO!=='off')lang=VO;if(!SY)$('lvm').disabled=true;
+  const sv=k=>{const off=VO==='off';L.value=lang;L.classList.toggle('dim',off);$('lvm').classList.toggle('on',off);$('lvm').setAttribute('aria-pressed',String(off));if(k)try{localStorage.setItem('msLesVoice',VO);localStorage.setItem('msLesLang',lang)}catch(_){}};sv();
+  const set=v=>{const pick=v!=='off'&&VO!=='off';VO=v;if(v!=='off')lang=v;sv(1);vFail=0;bad.clear();$('lvn').hidden=true;if(!LS)return;if(LS.gap||LS.hold){hush();return}
+    if(VO==='off'){hush();if(LS.w)lesGo(LS.i,{p:LS.p,quiet:true});return}if(LS.w||LS.held||pick&&(playing||paused))lesGo(LS.i,{p:LS.p});else if(!playing&&!paused)speak('人聲帶領已開啟。','Voice guide is on.')};
+  L.onchange=e=>{e.target.blur();set(L.value)};$('lvm').onclick=()=>{$('lvm').blur();set(VO==='off'?lang:'off')}}
+$('lch').onclick=e=>{const x=e.target.closest('button');if(!x)return;const i=STEP.findIndex(p=>p.c===Number(x.dataset.c));if(LS.q&&!LS.q.includes(i))LS.q=null;lesGo(i)};
+{const old=$('play').onclick;$('play').onclick=()=>{if(LS&&LS.w){hush();LS.w=false;LS.held=true;$('play').textContent='▶ 繼續';return}if(LS&&LS.held){lesGo(LS.i,{p:LS.p});return}if(LS&&LS.gap){hush();clearInterval(LS.gap);LS.gap=0;LS.hold=true;$('play').textContent='▶ 繼續';$('lmsg').textContent=`等你準備好 · 下一步：${STEP[nextI()].n}`;return}if(LS&&!playing&&!paused){lesGo(LS.hold?nextI():LS.i,LS.hold?{}:{p:LS.p});return}old()}}
+{const d1=draw;draw=function(){d1();markDrill()}}
+window.__hint=hintOf;window.__les=()=>LS&&{i:LS.i,c:LS.p.c,dr:LS.p.dr,w:!!LS.w,held:!!LS.held,gap:!!LS.gap,done:LS.done,all:LS.all,sec:LS.p.md==='all'?LS.sec:secT(LS.p.c),q:LS.q,tempo:$('tempo').value,cur,playing,passes,mel:$('melody').checked,from:$('from').value,to:$('to').value};
 
 function lowDots(root){root.querySelectorAll('text').forEach(t=>{if(!t.textContent.includes('\u0323'))return;t.textContent=t.textContent.replace('\u0323','');const c=document.createElementNS(NS,'circle');c.setAttribute('cx',t.getAttribute('x'));c.setAttribute('cy',+t.getAttribute('y')+8);c.setAttribute('r',2);c.setAttribute('fill','#222');c.setAttribute('stroke','#fff');c.setAttribute('stroke-width',.8);t.after(c)})}
 {const d0=draw,s0=show;draw=function(){d0();lowDots($('tab'))};show=function(i){s0(i);lowDots($('cbar'));const q=$('sq').querySelector('span');if(q&&q.textContent.includes('\u0323'))q.innerHTML='<span style="position:relative">'+q.textContent.replace('\u0323','')+'<i style="position:absolute;left:50%;bottom:-4px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor"></i></span>'}}
